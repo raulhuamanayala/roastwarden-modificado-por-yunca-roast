@@ -388,7 +388,7 @@
 		const rorData = rorSeries(telemetry, 0)
 			.filter(([t]) => t >= chargeT + 30 && (dropT == null || t <= dropT - 15))
 			.map(([t, v]) => [t * 1000, deltaToDisplay(v)]);
-		const rorMax = Math.max(10, ...rorData.map((p) => p[1] as number));
+		const rorMax = Math.max(20, ...rorData.map((p) => p[1] as number));
 		// Declared channels (docs/channels.md): °C on the temperature axis, % on the output
 		// axis, another unit on a hidden axis of its own (0 to its top; the tooltip reads raw)
 		const chLines = channelLines(
@@ -707,7 +707,7 @@
 	<title>{sessionData?.name ?? 'Roast'} | Roastwarden</title>
 </svelte:head>
 
-<div class="space-y-4">
+<div class="mx-auto max-w-6xl space-y-4">
 	<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
 		<a href={resolve('/history')} class="text-sm text-muted-foreground hover:text-foreground"
 			>&larr; History</a
@@ -1114,7 +1114,7 @@
 	{/if}
 
 	<!-- Chart -->
-	<div class="rounded-lg border border-border bg-card p-4" style="height: 400px;">
+	<div class="rounded-lg border border-border bg-card p-4" style="height: 500px;">
 		<div class="h-full" bind:clientWidth={chartWidth}><Chart option={chartOption} /></div>
 	</div>
 
@@ -1130,10 +1130,10 @@
 
 	<!-- Roast Metrics -->
 	{#if sessionData.weight_loss_pct != null || reading.facts.development_s != null || aucTotal != null || sessionData.max_ror != null || sessionData.profile_rmse != null || rorSlope != null || (data.cost && isOn('costs'))}
-		<div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+		<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-center">
 			{#if sessionData.weight_loss_pct != null}
 				<div class="rounded-lg border border-border bg-card p-3">
-					<div class="text-xs font-medium text-muted-foreground">Weight Loss</div>
+					<div class="text-xs font-medium text-muted-foreground">Merma</div>
 					<div class="mt-1 text-lg font-semibold text-foreground">
 						<RangeBand
 							j={reading.j.weight_loss_pct}
@@ -1154,7 +1154,7 @@
 			{/if}
 			{#if reading.facts.development_s != null}
 				<div class="rounded-lg border border-border bg-card p-3">
-					<div class="text-xs font-medium text-muted-foreground">Development</div>
+					<div class="text-xs font-medium text-muted-foreground">Desarrollo</div>
 					<div class="mt-1 text-lg font-semibold text-foreground">
 						<RangeBand
 							j={reading.j.development_s}
@@ -1164,7 +1164,7 @@
 						>
 					</div>
 					{#if reading.facts.dtr_pct != null}<div class="mt-0.5 text-xs text-muted-foreground">
-							first crack → drop · DTR {Math.round(reading.facts.dtr_pct)} %
+							FCs → Descarga · DTR {Math.round(reading.facts.dtr_pct)} %
 						</div>{/if}
 				</div>
 			{/if}
@@ -1200,7 +1200,7 @@
 					class="rounded-lg border border-border bg-card p-3"
 					title="How fast RoR fell from first crack to drop: a least-squares line through RoR, per minute. Steadily falling is the usual aim; near 0 or rising means a flick."
 				>
-					<div class="text-xs font-medium text-muted-foreground">RoR slope FC → drop</div>
+					<div class="text-xs font-medium text-muted-foreground">Pendiente RoR (FC → Drop)</div>
 					<div class="mt-1 text-lg font-semibold text-foreground">
 						{fmtDelta(rorSlope, 1, true)}
 						{rorUnit()} per min
@@ -1208,10 +1208,16 @@
 				</div>
 			{/if}
 			{#if sessionData.max_ror != null}
+				{@const chartRorMax = (() => {
+					const pts = rorSeries(sessionData.telemetry ?? [], 0).filter(
+						([t]) => t >= summary.chargeAt + 30 && (summary.drop == null || t <= summary.drop.t + summary.chargeAt - 15)
+					);
+					return pts.length ? Math.max(...pts.map((p) => Math.round(p[1] * 10) / 10)) : sessionData.max_ror;
+				})()}
 				<div class="rounded-lg border border-border bg-card p-3">
-					<div class="text-xs font-medium text-muted-foreground">Max RoR</div>
+					<div class="text-xs font-medium text-muted-foreground">RoR Máximo</div>
 					<div class="mt-1 text-lg font-semibold text-foreground">
-						{fmtDelta(sessionData.max_ror)}
+						{fmtDelta(chartRorMax)}
 						{rorUnit()}
 					</div>
 				</div>
@@ -1222,7 +1228,7 @@
 					class="rounded-lg border border-border bg-card p-3"
 					title="The green coffee at the bean's average cost when the roast started; per kg roasted is that ÷ the roasted weight. Doses and bag size: Settings → Roasting."
 				>
-					<div class="text-xs font-medium text-muted-foreground">Coffee cost</div>
+					<div class="text-xs font-medium text-muted-foreground">Costo de café</div>
 					<div class="mt-1 text-lg font-semibold text-foreground">
 						{fmtMoney(c.green_cost, c.currency)}
 					</div>
