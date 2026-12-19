@@ -79,12 +79,12 @@ export function scopeOptions(o: ScopeOptionsInput): Options {
 				range: (u, min, max) => o.xRange(u, min, max)
 			},
 			temp: {
-				range: () => [0, Math.round(toDisplay(250))]
+				range: (_u, _min, max) => [0, Math.max(Math.round(toDisplay(220)), Math.ceil((max ?? 0) / 10) * 10)]
 			},
 			ror: {
 				range: (u, min, max) => {
-					const floor = deltaToDisplay(-5);
-					const ceil = deltaToDisplay(25);
+					const floor = deltaToDisplay(-4);
+					const ceil = deltaToDisplay(20);
 					const cap = deltaToDisplay(60);
 					// Clip the charge drop (-200 °C/min is normal for a few seconds) so the
 					// axis stays readable; the line simply leaves the plot.
