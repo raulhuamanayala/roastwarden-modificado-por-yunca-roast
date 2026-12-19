@@ -345,7 +345,7 @@ pub fn parse_session(content: &str) -> Result<ParsedSession> {
                     .rev()
                     .collect();
                 if let Ok(mbar) = num_part.parse::<f64>() {
-                    pct = (mbar / 40.0) * 100.0;
+                    pct = mbar;
                 }
             }
             heater_by_idx.insert(idx, pct.clamp(0.0, 100.0));

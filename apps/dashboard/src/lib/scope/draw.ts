@@ -14,8 +14,8 @@ export const SERIES_COLORS = {
 	sp: '#f97316',
 	rorBt: '#34d399',
 	rorEt: '#2dd4bf',
-	heater: '#f87171',
-	fan: '#a78bfa',
+	heater: '#ef4444',
+	fan: '#22c55e',
 	profBt: '#fbbf24',
 	profEt: '#93c5fd',
 	projBt: '#f59e0b',
@@ -99,6 +99,18 @@ export function drawPhaseBands(
  * line stays). `tempText` formats a °C value for display (the unit setting). Call inside a clip
  * that reaches 38 px above the plot.
  */
+const ARTISAN_NAMES: Record<string, string> = {
+	charge: 'CARGAR',
+	turning_point: 'TP',
+	drying_end: 'SF',
+	first_crack_start: 'FCs',
+	first_crack_end: 'FCe',
+	second_crack_start: 'SCs',
+	second_crack_end: 'SCe',
+	drop: 'DESCARGAR',
+	cool_end: 'ENFRIAR'
+};
+
 export function drawLandmarks(
 	u: uPlot,
 	marks: ScopeMark[],
@@ -108,32 +120,141 @@ export function drawLandmarks(
 	const { ctx, bbox } = u;
 	const dpr = devicePixelRatio;
 	ctx.font = `${10 * dpr}px ${pal.font}`;
-	ctx.textBaseline = 'bottom';
-	ctx.textAlign = 'center';
-	const shown = [...marks]
-		.sort((a, b) => a.t - b.t)
-		.map((mk) => ({ mk, x: u.valToPos(mk.t, 'x', true) }))
-		.filter(({ x }) => x >= bbox.left && x <= bbox.left + bbox.width)
-		.map(({ mk, x }) => {
-			const label = mk.label || eventLabels[mk.type] || mk.type;
-			const texts = mk.temp != null ? [`${label} ${tempText(mk.temp)}°`, label] : [label];
-			return { mk, x, texts, widths: texts.map((t) => ctx.measureText(t).width) };
-		});
-	const placed = stackLabels(shown, 3, bbox.left, bbox.left + bbox.width, 6 * dpr);
-	ctx.textAlign = 'left';
-	shown.forEach(({ mk, x, texts }, i) => {
-		const customColor = mk.label?.startsWith('Gas') ? '#f59e0b' : mk.label?.startsWith('Aire') ? '#38bdf8' : null;
-		ctx.strokeStyle = customColor ?? landmarkColors[mk.type] ?? pal.mutedText;
-		ctx.lineWidth = 1 * dpr;
-		ctx.setLineDash([4 * dpr, 4 * dpr]);
-		ctx.beginPath();
-		ctx.moveTo(x, bbox.top);
-		ctx.lineTo(x, bbox.top + bbox.height);
-		ctx.stroke();
-		ctx.setLineDash([]);
-		const p = placed[i];
-		if (!p) return;
-		ctx.fillStyle = customColor ?? landmarkColors[mk.type] ?? pal.labelText;
-		ctx.fillText(texts[p.choice], p.left, bbox.top - (4 + p.row * 11) * dpr);
-	});
+
+	const sorted = [...marks].sort((a, b) => a.t - b.t);
+
+	for (const mk of sorted) {
+		const x = u.valToPos(mk.t, 'x', true);
+		if (x < bbox.left || x > bbox.left + bbox.width) continue;
+
+		// 1. Etiquetas tipo cajita Artisan sobre los escalones de Gas y Aire
+		if (mk.type === 'custom' && mk.label && (mk.label.startsWith('Gas ') || mk.label.startsWith('Aire '))) {
+			const isGas = mk.label.startsWith('Gas ');
+			const cleanText = mk.label.replace(/^Gas\s+/, '').replace(/^Aire\s+/, '');
+			const numVal = parseFloat(cleanText.replace(/[^0-9.]/g, ''));
+			if (!Number.isFinite(numVal)) continue;
+			const yStep = u.valToPos(toDisplay(Math.min(100, Math.max(0, numVal))), 'temp', true);
+			const padX = 4 * dpr;
+			const boxH = 14 * dpr;
+			const tw = ctx.measureText(cleanText).width;
+			const boxW = tw + padX * 2;
+			const bx = Math.min(bbox.left + bbox.width - boxW - 2 * dpr, x + 3 * dpr);
+			const by = Math.max(bbox.top + 2 * dpr, yStep - boxH - 3 * dpr);
+
+			ctx.fillStyle = isGas ? 'rgba(185, 28, 28, 0.9)' : 'rgba(21, 128, 61, 0.9)';
+			ctx.strokeStyle = isGas ? '#f87171' : '#4ade80';
+			ctx.lineWidth = 1 * dpr;
+			ctx.beginPath();
+			ctx.roundRect(bx, by, boxW, boxH, 3 * dpr);
+			ctx.fill();
+			ctx.stroke();
+
+			ctx.fillStyle = '#ffffff';
+			ctx.textAlign = 'left';
+			ctx.textBaseline = 'middle';
+			ctx.fillText(cleanText, bx + padX, by + boxH / 2);
+			continue;
+		}
+
+		// 2. Hitos del tueste con conector diagonal sobre la curva BT (estilo Artisan Scope)
+		const code = ARTISAN_NAMES[mk.type] ?? mk.label ?? eventLabels[mk.type] ?? mk.type;
+		const timeStr = mk.type === 'charge' ? '' : ` ${fmtClock(mk.t)}`;
+		const bottomLabel = `${code}${timeStr}`;
+		let btVal = mk.temp;
+		if (btVal == null && u.data?.[0]?.length && u.data?.[1]?.length) {
+			const xs = u.data[0];
+			const ys = u.data[1];
+			let bestDiff = Infinity;
+			for (let k = 0; k < xs.length; k++) {
+				if (ys[k] == null) continue;
+				const d = Math.abs(xs[k] - mk.t);
+				if (d < bestDiff) {
+					bestDiff = d;
+					btVal = ys[k] as number;
+				}
+			}
+		}
+		const topTemp = btVal != null ? tempText(btVal) : '';
+
+		if (btVal != null) {
+			const yBt = u.valToPos(btVal, 'temp', true);
+			const dx = 6 * dpr;
+			const dyTop = 18 * dpr;
+			const dyBot = 18 * dpr;
+
+			// Líneas diagonales estilo Artisan hacia arriba (temp) y abajo (evento + reloj)
+			ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+			ctx.lineWidth = 1.1 * dpr;
+			ctx.beginPath();
+			ctx.moveTo(x + dx, yBt - dyTop);
+			ctx.lineTo(x, yBt);
+			ctx.lineTo(x + dx, yBt + dyBot);
+			ctx.stroke();
+
+			// Punto blanco en la curva BT
+			ctx.fillStyle = '#ffffff';
+			ctx.beginPath();
+			ctx.arc(x, yBt, 2.5 * dpr, 0, Math.PI * 2);
+			ctx.fill();
+
+			ctx.textAlign = 'center';
+			ctx.fillStyle = '#f8fafc';
+			if (topTemp) {
+				ctx.textBaseline = 'bottom';
+				ctx.fillText(topTemp, x + dx, yBt - dyTop - 2 * dpr);
+			}
+			ctx.textBaseline = 'top';
+			ctx.fillText(bottomLabel, x + dx, yBt + dyBot + 2 * dpr);
+		} else {
+			ctx.strokeStyle = landmarkColors[mk.type] ?? pal.mutedText;
+			ctx.lineWidth = 1 * dpr;
+			ctx.setLineDash([4 * dpr, 4 * dpr]);
+			ctx.beginPath();
+			ctx.moveTo(x, bbox.top);
+			ctx.lineTo(x, bbox.top + bbox.height);
+			ctx.stroke();
+			ctx.setLineDash([]);
+			ctx.fillStyle = pal.labelText;
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'bottom';
+			ctx.fillText(bottomLabel, x, bbox.top - 4 * dpr);
+		}
+	}
+
+	const drawStepLabels = (seriesIdx: number, unit: string, bg: string, border: string) => {
+		const xs = u.data?.[0];
+		const ys = u.data?.[seriesIdx];
+		if (!xs?.length || !ys?.length) return;
+		let prev: number | null = null;
+		for (let i = 0; i < xs.length; i++) {
+			const raw = ys[i];
+			if (raw == null || !Number.isFinite(raw)) continue;
+			const val = Math.round((raw as number) * 10) / 10;
+			if (prev !== null && val === prev) continue;
+			prev = val;
+			const x = u.valToPos(xs[i] as number, 'x', true);
+			if (x < bbox.left || x > bbox.left + bbox.width) continue;
+			const yStep = u.valToPos(Math.min(100, Math.max(0, val)), 'temp', true);
+			const labelTxt = `${val} ${unit}`;
+			const padX = 4 * dpr;
+			const boxH = 14 * dpr;
+			const tw = ctx.measureText(labelTxt).width;
+			const boxW = tw + padX * 2;
+			const bx = Math.min(bbox.left + bbox.width - boxW - 2 * dpr, x + 3 * dpr);
+			const by = Math.max(bbox.top + 2 * dpr, yStep - boxH - 3 * dpr);
+
+			ctx.fillStyle = bg;
+			ctx.strokeStyle = border;
+			ctx.lineWidth = 1 * dpr;
+			ctx.fillRect(bx, by, boxW, boxH);
+			ctx.strokeRect(bx, by, boxW, boxH);
+
+			ctx.fillStyle = '#ffffff';
+			ctx.textAlign = 'left';
+			ctx.textBaseline = 'middle';
+			ctx.fillText(labelTxt, bx + padX, by + boxH / 2);
+		}
+	};
+	drawStepLabels(6, 'mbar', 'rgba(185, 28, 28, 0.92)', '#f87171');
+	drawStepLabels(7, 'rpm', 'rgba(21, 128, 61, 0.92)', '#4ade80');
 }

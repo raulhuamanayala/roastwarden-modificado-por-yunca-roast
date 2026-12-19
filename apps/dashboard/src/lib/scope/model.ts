@@ -256,7 +256,7 @@ export function scopeModel(o: ScopeInput): ScopeModel | null {
 		.filter((l) => l.type === 'custom' && l.notes?.startsWith('Gas '))
 		.map((l) => ({
 			t: landmarkSeconds(l, sessionStartMs, originMs),
-			v: Math.min(100, Math.max(0, (parseFloat(l.notes!.replace(/[^0-9.]/g, '')) / 40) * 100))
+			v: Math.min(100, Math.max(0, parseFloat(l.notes!.replace(/[^0-9.]/g, ''))))
 		}))
 		.filter((e) => Number.isFinite(e.v))
 		.sort((a, b) => a.t - b.t);
@@ -332,14 +332,33 @@ export function scopeModel(o: ScopeInput): ScopeModel | null {
 	];
 
 	const bands = phaseBands(landmarks, sessionStartMs, originMs, nowSec);
+	const btNearest = (sec: number): number | null => {
+		let best: number | null = null;
+		let bestDiff = Infinity;
+		for (let i = 0; i < s.t.length; i++) {
+			const b = s.bt[i];
+			if (b == null) continue;
+			const d = Math.abs(s.t[i] - sec);
+			if (d < bestDiff) {
+				bestDiff = d;
+				best = b;
+			}
+		}
+		return best;
+	};
 	const marks = landmarks
 		.filter((l) => l.type !== 'custom' || !!l.notes)
-		.map((l) => ({
-			t: landmarkSeconds(l, sessionStartMs, originMs),
-			type: l.type,
-			temp: l.temperature ?? null,
-			label: l.type === 'custom' ? l.notes : null
-		}));
+		.map((l) => {
+			const tSec = landmarkSeconds(l, sessionStartMs, originMs);
+			const hasValidTemp = l.temperature != null && Number.isFinite(l.temperature) && l.temperature > 0;
+			const rawTemp = hasValidTemp ? l.temperature! : (l.type !== 'custom' ? btNearest(tSec) : null);
+			return {
+				t: tSec,
+				type: l.type,
+				temp: rawTemp != null ? toDisplay(rawTemp) : null,
+				label: l.type === 'custom' ? l.notes : null
+			};
+		});
 	const flags = eventFlags(s);
 
 	const last = h[h.length - 1].telemetry;

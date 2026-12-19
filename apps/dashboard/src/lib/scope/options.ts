@@ -159,8 +159,8 @@ export function scopeOptions(o: ScopeOptionsInput): Options {
 			seriesDef('sp', 'temp', { width: 1.5, dash: [6, 4] }),
 			seriesDef('rorBt', 'ror'),
 			seriesDef('rorEt', 'ror', { width: 1.5 }),
-			seriesDef('heater', 'pct', { width: 1.5, paths: uPlot.paths.stepped!({ align: 1 }) }),
-			seriesDef('fan', 'pct', { width: 1.5, paths: uPlot.paths.stepped!({ align: 1 }) }),
+			seriesDef('heater', 'temp', { width: 1.5, paths: uPlot.paths.stepped!({ align: 1 }) }),
+			seriesDef('fan', 'temp', { width: 1.5, paths: uPlot.paths.stepped!({ align: 1 }) }),
 			seriesDef('profBt', 'temp', { width: 1.5, dash: [4, 4] }),
 			seriesDef('profEt', 'temp', { width: 1, dash: [4, 4] }),
 			seriesDef('projBt', 'tempProj', { width: 2, dash: [2, 4] }),
@@ -194,8 +194,8 @@ export function scopeOptions(o: ScopeOptionsInput): Options {
 				spanGaps: false,
 				show: visible.model
 			},
-			seriesDef('profHeater', 'pct', { width: 1.5, dash: [4, 4], paths: uPlot.paths.stepped!({ align: 1 }) }),
-			seriesDef('profFan', 'pct', { width: 1.5, dash: [4, 4], paths: uPlot.paths.stepped!({ align: 1 }) }),
+			seriesDef('profHeater', 'temp', { width: 1.5, dash: [4, 4], paths: uPlot.paths.stepped!({ align: 1 }) }),
+			seriesDef('profFan', 'temp', { width: 1.5, dash: [4, 4], paths: uPlot.paths.stepped!({ align: 1 }) }),
 			...channels.map((c, i) => ({
 				label: c.label,
 				scale: c.unit === 'C' ? 'temp' : c.unit === '%' ? 'pct' : `ch:${c.key}`,

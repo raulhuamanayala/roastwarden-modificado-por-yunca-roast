@@ -266,8 +266,50 @@ pub fn build(i: &Input, o: &Options) -> Value {
                 .collect()
         })
         .unwrap_or_default();
-    let heater_s = chart::every(&chart::trailing_mean(&heater, 15.0), 3.0);
-    let fan_s = chart::every(&fan, 3.0);
+    let heater_s: Vec<Point> = {
+        let mut pts = Vec::new();
+        let mut last_v: Option<f64> = None;
+        for row in &i.telemetry {
+            if let Some(h) = row.heater.map(f64::from) {
+                let t_m = f64::from(row.elapsed_seconds) - charge;
+                if t_m < 0.0 || t_m > end { continue; }
+                let r = h.round();
+                if last_v != Some(r) {
+                    if let Some(pv) = last_v {
+                        pts.push([t_m, pv]);
+                    }
+                    pts.push([t_m, r]);
+                    last_v = Some(r);
+                }
+            }
+        }
+        if let Some(pv) = last_v {
+            pts.push([end, pv]);
+        }
+        pts
+    };
+    let fan_s: Vec<Point> = {
+        let mut pts = Vec::new();
+        let mut last_v: Option<f64> = None;
+        for row in &i.telemetry {
+            if let Some(fn_v) = row.fan.map(f64::from) {
+                let t_m = f64::from(row.elapsed_seconds) - charge;
+                if t_m < 0.0 || t_m > end { continue; }
+                let r = fn_v.round();
+                if last_v != Some(r) {
+                    if let Some(pv) = last_v {
+                        pts.push([t_m, pv]);
+                    }
+                    pts.push([t_m, r]);
+                    last_v = Some(r);
+                }
+            }
+        }
+        if let Some(pv) = last_v {
+            pts.push([end, pv]);
+        }
+        pts
+    };
     // The roaster's declared channels (docs/channels.md): a temperature on the chart in the
     // report's unit; a % channel in the strip; another unit in the strip on its own 0..max
     let mut channel_lines: Vec<Value> = Vec::new();
@@ -364,10 +406,11 @@ pub fn build(i: &Input, o: &Options) -> Value {
                 "t": (at_s * 10.0).round() / 10.0,
                 "time": clock(at_s),
                 "bt": o.temp(bt_there, 1),
+                "bt_num": bt_there.map(|c| u.temp(c)),
                 "et": o.temp(nearest(&et_c, at_s, 5.0), 1),
                 "ror": if at_s >= 30.0 { o.delta(nearest(&ror_c, at_s, 15.0), 1) } else { DASH.into() },
                 "heater": nearest(&heater, at_s, 5.0).map_or(DASH.into(), |h| format!("{h:.0}")),
-                "on_chart": at_s > 0.5 && at_s <= x_max,
+                "on_chart": at_s >= 0.0 && at_s <= x_max,
             }))
         })
         .collect();
@@ -647,7 +690,7 @@ pub fn build(i: &Input, o: &Options) -> Value {
         development.map_or(String::new(), |d| format!(", development {}", clock(d))),
     );
     let rounded = |pts: &[Point]| chart::rounded(pts, 1);
-    let mut strip: Vec<Value> = [("heater", "Heater", &heater_s), ("fan", "Fan", &fan_s)]
+    let mut strip: Vec<Value> = [("heater", "Gas", &heater_s), ("fan", "Aire", &fan_s)]
         .into_iter()
         .filter(|(_, _, p)| !p.is_empty())
         .map(|(key, label, p)| json!({ "key": key, "label": label, "points": rounded(p) }))
@@ -666,6 +709,21 @@ pub fn build(i: &Input, o: &Options) -> Value {
     chart_series.push(json!({ "key": "bt", "label": "BT", "axis": "y", "points": rounded(&bt) }));
     chart_series
         .push(json!({ "key": "ror", "label": "RoR", "axis": "y2", "points": rounded(&ror) }));
+
+    let ror_marks: Vec<Value> = {
+        let mut rm = Vec::new();
+        if let Some(pk) = ror.iter().filter(|p| p[0] >= 30.0).max_by(|a, b| a[1].total_cmp(&b[1])) {
+            rm.push(json!({ "t": pk[0], "v": pk[1], "label": format!("Máx {:.1}", pk[1]) }));
+        }
+        for (ev_pt, tag) in [(dry, "SF"), (fc, "FCs"), (drop, "Drop")] {
+            if let Some((t_sec, _)) = ev_pt {
+                if let Some(val) = nearest(&ror, t_sec, 15.0) {
+                    rm.push(json!({ "t": t_sec, "v": val, "label": format!("{:.1}", val), "tag": tag }));
+                }
+            }
+        }
+        rm
+    };
 
     json!({
         "schema": kind.schema,
@@ -711,6 +769,7 @@ pub fn build(i: &Input, o: &Options) -> Value {
             "x-name": "min", "y-name": u.temp_label(), "y2-name": u.rate_label(),
             "bands": bands,
             "events": events.iter().filter(|e| e["on_chart"] == true).cloned().collect::<Vec<_>>(),
+            "ror_marks": ror_marks,
             "series": chart_series,
             "strip": strip,
             "alt": alt,

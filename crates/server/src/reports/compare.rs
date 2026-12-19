@@ -159,8 +159,34 @@ fn curves(i: &RoastInput) -> Curves {
         end,
         bt,
         ror,
-        heater: chart::every(&chart::trailing_mean(&series(&|p| p.heater), 15.0), 3.0),
-        fan: chart::every(&series(&|p| p.fan), 3.0),
+        heater: {
+            let mut pts = Vec::new();
+            let mut last_v: Option<f64> = None;
+            for p in series(&|p| p.heater) {
+                let r = p[1].round();
+                if last_v != Some(r) {
+                    if let Some(pv) = last_v { pts.push([p[0], pv]); }
+                    pts.push([p[0], r]);
+                    last_v = Some(r);
+                }
+            }
+            if let Some(pv) = last_v { pts.push([end, pv]); }
+            pts
+        },
+        fan: {
+            let mut pts = Vec::new();
+            let mut last_v: Option<f64> = None;
+            for p in series(&|p| p.fan) {
+                let r = p[1].round();
+                if last_v != Some(r) {
+                    if let Some(pv) = last_v { pts.push([p[0], pv]); }
+                    pts.push([p[0], r]);
+                    last_v = Some(r);
+                }
+            }
+            if let Some(pv) = last_v { pts.push([end, pv]); }
+            pts
+        },
         marks,
     }
 }
@@ -329,8 +355,8 @@ pub fn build(i: &Input, o: &Options) -> Value {
             .collect()
     };
     let strips: Vec<Value> = [
-        ("Heater %", strip(&|c| &c.heater)),
-        ("Fan %", strip(&|c| &c.fan)),
+        ("Gas (mbar)", strip(&|c| &c.heater)),
+        ("Aire (rpm)", strip(&|c| &c.fan)),
     ]
     .into_iter()
     .filter(|(_, s)| !s.is_empty())

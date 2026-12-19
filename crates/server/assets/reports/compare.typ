@@ -41,7 +41,20 @@
 
   figure(pdf.artifact(roast-chart(r.chart, height: 60mm)), alt: r.chart.alt)
   v(-1mm)
-  for s in r.strips { strip-chart(r.chart, s.series, height: 9mm, title: s.title) }
+  for s in r.strips {
+    block(above: 2.5mm, below: 0.5mm, {
+      let heading = if s.title.starts-with("Gas") {
+        "COMPARATIVA DE GAS (mbar)"
+      } else if s.title.starts-with("Aire") {
+        "COMPARATIVA DE AIRE (rpm)"
+      } else {
+        upper(s.title)
+      }
+      text(size: 6.5pt, weight: "bold", fill: soft, tracking: 0.4pt, heading)
+      v(0.8mm)
+      compare-strip(r.chart, s.series, height: 16mm, title: none)
+    })
+  }
   if r.overlay != "" {
     v(0.5mm)
     text(size: 8pt, r.overlay)

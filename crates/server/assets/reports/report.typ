@@ -194,14 +194,28 @@
   let py(ax, v) = pt + _sy(ax, v, ph)
   set text(size: 7pt, fill: soft)
   box(width: w, height: height, {
-    // Phase bands
+    // Phase bands con sombras suaves por etapa (Secado, Maillard, Desarrollo)
     for (i, b) in c.at("bands", default: ()).enumerate() {
       let x0 = px(calc.max(b.from, x.min))
       let x1 = px(calc.min(b.to, x.max))
-      if b.key == "development" or b.key == "drying" {
-        place(top + left, dx: x0, dy: pt, rect(width: x1 - x0, height: ph, fill: tint, stroke: none))
+      if x1 > x0 {
+        let band-fill = if b.key == "drying" {
+          rgb(20, 184, 166, 13%)
+        } else if b.key == "maillard" {
+          rgb(245, 158, 11, 13%)
+        } else {
+          rgb(239, 68, 68, 15%)
+        }
+        let band-name = if b.key == "drying" {
+          "Secado"
+        } else if b.key == "maillard" {
+          "Maillard"
+        } else {
+          "Desarrollo"
+        }
+        place(top + left, dx: x0, dy: pt, rect(width: x1 - x0, height: ph, fill: band-fill, stroke: none))
+        place(top + left, dx: x0, dy: pt + 2pt, box(width: x1 - x0, align(center, text(size: 6.5pt, weight: "bold", fill: soft, band-name))))
       }
-      place(top + left, dx: x0, dy: pt + ph - 9pt, box(width: x1 - x0, align(center, text(size: 6.5pt, fill: faint, b.label))))
     }
     // Grid and ticks
     for t in y.ticks {
@@ -222,16 +236,40 @@
     place(top + left, dx: 0pt, dy: 0pt, c.at("y-name", default: ""))
     if y2 != none { place(top + right, dx: 0pt, dy: 0pt, text(fill: palette.ror, c.at("y2-name", default: ""))) }
     place(bottom + right, dx: 0pt, dy: 0pt, c.at("x-name", default: "min"))
-    // Events: a dotted line and the short name at the top, names pushed apart when close
-    let evs = c.at("events", default: ()).filter(e => e.key != "charge").sorted(key: e => e.t)
-    let names = spread(evs.map(e => px(e.t)), 9mm, lo: pl, hi: pl + pw)
+    // Hitos marcados directo sobre la curva BT estilo Artisan Scope
+    let evs = c.at("events", default: ()).sorted(key: e => e.t)
     for (k, e) in evs.enumerate() {
       let ex = px(e.t)
-      // An event of one roast of several (`of`: its series) in that roast's colour
       let of = e.at("of", default: none)
-      let paint = if of != none { palette.at(of, default: faint) } else { faint }
-      place(top + left, dx: ex, dy: pt, line(length: ph, angle: 90deg, stroke: (paint: paint, thickness: 0.4pt, dash: "dotted")))
-      place(top + left, dx: names.at(k) - 8mm, dy: pt - 4.2mm, box(width: 16mm, align(center, text(fill: if of != none { paint } else { ink }, size: 6.5pt, weight: "bold", e.short))))
+      let paint = if of != none { palette.at(of, default: ink) } else { ink }
+      let code = if e.key == "charge" {
+        "CARGAR"
+      } else if e.key == "turning_point" {
+        "TP"
+      } else if e.key == "drying_end" {
+        "SF"
+      } else if e.key == "first_crack_start" {
+        "FCs"
+      } else if e.key == "first_crack_end" {
+        "FCe"
+      } else if e.key == "drop" {
+        "DESCARGAR"
+      } else {
+        e.short
+      }
+      let bot-txt = if e.key == "charge" { code } else { if e.at("time", default: "") != "" { code + " " + e.at("time", default: "") } else { code } }
+      let bt-num = e.at("bt_num", default: none)
+      if bt-num != none {
+        let ey = py(y, bt-num)
+        // Línea guía vertical corta sobre la curva y punto marcador
+        place(top + left, dx: ex, dy: ey - 3.2mm, line(length: 6.4mm, angle: 90deg, stroke: 0.6pt + paint))
+        place(top + left, dx: ex - 1.1pt, dy: ey - 1.1pt, circle(radius: 1.1pt, fill: white, stroke: 0.7pt + palette.bt))
+        place(top + left, dx: ex - 8mm, dy: ey - 6.8mm, box(width: 16mm, align(center, text(fill: paint, size: 6pt, weight: "bold", e.bt + "°"))))
+        place(top + left, dx: ex - 10mm, dy: ey + 3.6mm, box(width: 20mm, align(center, text(fill: soft, size: 5.8pt, weight: "bold", bot-txt))))
+      } else {
+        place(top + left, dx: ex, dy: pt, line(length: ph, angle: 90deg, stroke: (paint: faint, thickness: 0.4pt, dash: "dotted")))
+        place(top + left, dx: ex - 8mm, dy: pt - 4.2mm, box(width: 16mm, align(center, text(fill: paint, size: 6.5pt, weight: "bold", bot-txt))))
+      }
     }
     // Series, clipped to the plot
     place(top + left, dx: pl, dy: pt, box(width: pw, height: ph, clip: true, {
@@ -240,6 +278,16 @@
         place(top + left, _path(s.points, x, ax, pw, ph, _stroke(s.key)))
       }
     }))
+    // Marcadores de RoR (Máximo, Fin de Secado, Fin de Maillard/FCs, Drop) sobre la curva RoR
+    if y2 != none {
+      for rm in c.at("ror_marks", default: ()) {
+        let rx = px(rm.t)
+        let ry = py(y2, rm.v)
+        place(top + left, dx: rx - 1.2pt, dy: ry - 1.2pt, circle(radius: 1.2pt, fill: palette.ror, stroke: 0.5pt + white))
+        place(top + left, dx: rx - 8mm, dy: ry - 6.5pt, box(width: 16mm, align(center,
+          text(size: 5.8pt, weight: "bold", fill: palette.ror, rm.label))))
+      }
+    }
     // Names at the end of each line, pushed apart so they never sit on each other
     let ends = c.series.filter(s => s.points.len() > 0).map(s => {
       let ax = if s.axis == "y2" { y2 } else { y }
@@ -256,31 +304,75 @@
 
 // A short 0–100 % strip under the chart (heater and fan), on the chart's time axis. Each
 // line is named at its end (`tag`, else its label and "%"); `title` names the strip itself.
-#let strip-chart(c, series, height: 13mm, title: none) = layout(size => {
+#let single-strip(c, s, max-val, unit, height: 14mm) = layout(size => {
   let w = size.width
   let (pl, pr) = (9mm, 9mm)
   let pw = w - pl - pr
-  let ph = height - 2mm
-  let ax = (min: 0, max: 100)
-  set text(size: 6.5pt, fill: soft)
+  let ph = height - 2.5mm
+  let ax = (min: 0, max: max-val)
+  let tag-col = palette.at(s.key, default: ink)
+  set text(size: 6pt, fill: soft)
   box(width: w, height: height, {
     place(top + left, dx: pl, dy: 0pt, line(length: pw, stroke: 0.3pt + grid-ink))
     place(top + left, dx: pl, dy: ph, line(length: pw, stroke: 0.4pt + rule))
-    place(top + left, dx: 0pt, dy: -3pt, box(width: pl - 2mm, align(right, "100")))
+    place(top + left, dx: 0pt, dy: -3pt, box(width: pl - 2mm, align(right, str(max-val))))
     place(top + left, dx: 0pt, dy: ph - 4pt, box(width: pl - 2mm, align(right, "0")))
-    if title != none { place(top + left, dx: pl + 1mm, dy: 0.6mm, text(weight: "bold", title)) }
     place(top + left, dx: pl, dy: 0pt, box(width: pw, height: ph, clip: true, {
-      for s in series { place(top + left, _path(s.points, c.x, ax, pw, ph, _stroke(s.key))) }
+      // Construir escalones reales (horizontal hasta el siguiente cambio, luego vertical)
+      let stepped = ()
+      let changes = ()
+      let prev = none
+      for pt-val in s.points {
+        let t-cur = pt-val.at(0)
+        let v-cur = calc.round(pt-val.at(1), digits: 0)
+        if prev == none {
+          stepped.push((t-cur, v-cur))
+          changes.push((t-cur, v-cur))
+          prev = v-cur
+        } else if v-cur != prev {
+          stepped.push((t-cur, prev))
+          stepped.push((t-cur, v-cur))
+          changes.push((t-cur, v-cur))
+          prev = v-cur
+        }
+      }
+      if s.points.len() > 0 and prev != none {
+        stepped.push((s.points.last().at(0), prev))
+      }
+      place(top + left, _path(stepped, c.x, ax, pw, ph, _stroke(s.key)))
+      let last-x = -100mm
+      for ch in changes {
+        let sx = _sx(c.x, ch.at(0), pw)
+        let v = ch.at(1)
+        if sx - last-x >= 4.5mm {
+          last-x = sx
+          let sy = _sy(ax, v, ph)
+          let label-y = if sy > ph / 2 { calc.max(0.5pt, sy - 7.8pt) } else { calc.min(ph - 7.5pt, sy + 1pt) }
+          place(top + left, dx: calc.min(pw - 11mm, sx + 1pt), dy: label-y,
+            box(fill: white, inset: (x: 1.5pt, y: 0.5pt), stroke: 0.4pt + tag-col, radius: 1pt,
+              text(size: 5.3pt, weight: "bold", fill: tag-col, str(int(v)) + unit)))
+        }
+      }
     }))
-    // Names at the end of each line, pushed apart (heater and fan often end close)
-    let ends = series.filter(s => s.points.len() > 0).map(s => (s: s, y: _sy(ax, s.points.last().at(1), ph))).sorted(key: e => e.y)
-    let ys = spread(ends.map(e => e.y), 7pt, lo: 0pt, hi: ph + 2mm)
-    for (k, e) in ends.enumerate() {
-      place(top + left, dx: pl + pw + 1mm, dy: ys.at(k) - 3.5pt,
-        text(weight: "bold", fill: palette.at(e.s.key, default: ink), e.s.at("tag", default: e.s.label + " %")))
-    }
+    place(top + left, dx: pl + pw + 1mm, dy: ph / 2 - 3.5pt,
+      text(size: 6.5pt, weight: "bold", fill: tag-col, s.label))
   })
 })
+
+#let strip-chart(c, series, height: 14mm, title: none) = {
+  let gas = series.filter(s => s.key == "heater")
+  let air = series.filter(s => s.key == "fan")
+  let others = series.filter(s => s.key != "heater" and s.key != "fan")
+  for s in gas {
+    single-strip(c, s, 40, " mbar", height: 14mm)
+  }
+  for s in air {
+    single-strip(c, s, 100, " rpm", height: 14mm)
+  }
+  for s in others {
+    single-strip(c, s, 100, "", height: 12mm)
+  }
+}
 
 // The roast's phases as one bar: each phase's share of the roast, its name, time and %
 #let phase-bar(phases, height: 5.5mm) = {
@@ -495,6 +587,55 @@
     for d in c.dots {
       place(top + left, dx: pl + _sx(c.x, d.x, pw) - 1.3mm, dy: pt + _sy(c.y, d.y, ph) - 1.3mm,
         circle(radius: 1.3mm, fill: palette.accent, stroke: 0.5pt + white))
+    }
+  })
+})
+
+
+#let compare-strip(c, series, height: 18mm, title: none) = layout(size => {
+  let w = size.width
+  let (pl, pr) = (9mm, 9mm)
+  let pw = w - pl - pr
+  let ph = height - 2.5mm
+  let is-gas = title != none and title.starts-with("Gas")
+  let max-val = if is-gas { 40 } else { 100 }
+  let unit = if is-gas { " mbar" } else { " rpm" }
+  let ax = (min: 0, max: max-val)
+  set text(size: 6pt, fill: soft)
+  box(width: w, height: height, {
+    place(top + left, dx: pl, dy: 0pt, line(length: pw, stroke: 0.3pt + grid-ink))
+    place(top + left, dx: pl, dy: ph, line(length: pw, stroke: 0.4pt + rule))
+    place(top + left, dx: 0pt, dy: -3pt, box(width: pl - 2mm, align(right, str(max-val))))
+    place(top + left, dx: 0pt, dy: ph - 4pt, box(width: pl - 2mm, align(right, "0")))
+    if title != none { place(top + left, dx: pl + 1mm, dy: 0.5pt, text(size: 5.8pt, weight: "bold", title)) }
+    place(top + left, dx: pl, dy: 0pt, box(width: pw, height: ph, clip: true, {
+      for s in series {
+        let col = palette.at(s.key, default: ink)
+        place(top + left, _path(s.points, c.x, ax, pw, ph, _stroke(s.key)))
+        let prev = none
+        let last-x = -100mm
+        for pt-val in s.points {
+          let v = calc.round(pt-val.at(1), digits: 0)
+          if prev == none or v != prev {
+            prev = v
+            let sx = _sx(c.x, pt-val.at(0), pw)
+            if sx - last-x >= 6mm {
+              last-x = sx
+              let sy = _sy(ax, v, ph)
+              let label-y = if s.key == "a" { calc.max(0.5pt, sy - 7.5pt) } else { calc.min(ph - 7.5pt, sy + 1pt) }
+              place(top + left, dx: calc.min(pw - 11mm, sx + 1pt), dy: label-y,
+                box(fill: white, inset: (x: 1.5pt, y: 0.4pt), stroke: 0.35pt + col, radius: 1pt,
+                  text(size: 5pt, weight: "bold", fill: col, str(int(v)) + unit)))
+            }
+          }
+        }
+      }
+    }))
+    let ends = series.filter(s => s.points.len() > 0).map(s => (s: s, y: _sy(ax, s.points.last().at(1), ph))).sorted(key: e => e.y)
+    let ys = spread(ends.map(e => e.y), 7pt, lo: 0pt, hi: ph + 2mm)
+    for (k, e) in ends.enumerate() {
+      place(top + left, dx: pl + pw + 1mm, dy: ys.at(k) - 3.5pt,
+        text(weight: "bold", fill: palette.at(e.s.key, default: ink), e.s.label))
     }
   })
 })

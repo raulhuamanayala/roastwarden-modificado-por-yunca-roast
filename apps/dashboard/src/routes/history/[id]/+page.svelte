@@ -343,7 +343,7 @@
 			.filter((e: { event_type: string; notes?: string | null }) => e.event_type === 'custom' && e.notes?.startsWith('Gas '))
 			.map((e: { elapsed_seconds: number; notes?: string | null }) => ({
 				tMs: e.elapsed_seconds * 1000,
-				v: Math.min(100, Math.max(0, (parseFloat(e.notes!.replace(/[^0-9.]/g, '')) / 40) * 100))
+				v: Math.min(100, Math.max(0, parseFloat(e.notes!.replace(/[^0-9.]/g, ''))))
 			}))
 			.filter((e: { v: number }) => Number.isFinite(e.v))
 			.sort((a: { tMs: number }, b: { tMs: number }) => a.tMs - b.tMs);
@@ -433,46 +433,157 @@
 		const tMax = times[times.length - 1];
 		const plotPx = Math.max(1, chartWidth - gridLeft - gridRight);
 		const pxPerMs = plotPx / Math.max(1, tMax - tMin);
-		const markText = sessionEvents.map(
-			(e: { event_type: string; notes?: string | null }) =>
-				e.event_type === 'custom' && e.notes ? e.notes : (landmarkLabels[e.event_type] ?? e.event_type)
-		);
-		const rows = labelRows(
-			sessionEvents.map((e: { elapsed_seconds: number }) => e.elapsed_seconds * 1000 - tMin),
-			markText.map((t: string) => labelWidth(t)),
-			pxPerMs
-		);
-		const rowCount = rows.length ? Math.max(...rows) + 1 : 1;
-		const nameGap = 11 + rowCount * 12; // axis titles sit above the label rows
-		const markLines = sessionEvents.map(
-			(e: { event_type: string; elapsed_seconds: number }, i: number) => ({
-				xAxis: e.elapsed_seconds * 1000,
-				lineStyle: {
-					color: markText[i]?.startsWith('Gas')
-						? '#f59e0b'
-						: markText[i]?.startsWith('Aire')
-							? '#38bdf8'
-							: (landmarkColors[e.event_type] ?? pal.mutedText),
-					type: 'dashed' as const,
-					width: 1
-				},
-				label: {
-					formatter: markText[i],
-					fontSize: 10,
-					color: pal.labelText,
-					distance: 5 + rows[i] * 12
+		const artisanEvNames: Record<string, string> = {
+			charge: 'CARGAR',
+			turning_point: 'TP',
+			drying_end: 'SF',
+			first_crack_start: 'FCs',
+			first_crack_end: 'FCe',
+			second_crack_start: 'SCs',
+			second_crack_end: 'SCe',
+			drop: 'DESCARGAR',
+			cool_end: 'ENFRIAR'
+		};
+		const fmtRelClock = (sec: number) => {
+			const st = Math.max(0, Math.round(sec));
+			return `${Math.floor(st / 60)}:${(st % 60).toString().padStart(2, '0')}`;
+		};
+		const btAtSec = (sec: number): number | null => {
+			let best: number | null = null;
+			let bestDiff = Infinity;
+			for (const t of telemetry) {
+				if (t.bean_temp == null) continue;
+				const d = Math.abs(t.elapsed_seconds - sec);
+				if (d < bestDiff) {
+					bestDiff = d;
+					best = disp(t.bean_temp);
 				}
+			}
+			return best;
+		};
+		const nameGap = 18;
+		const evTimeMs = (evType: string): number | null => {
+			const ev = sessionEvents.find((e: { event_type: string }) => e.event_type === evType);
+			return ev ? ev.elapsed_seconds * 1000 : null;
+		};
+		const tChargeMs = evTimeMs('charge') ?? tMin;
+		const tDryMs = evTimeMs('drying_end');
+		const tFcMs = evTimeMs('first_crack_start');
+		const tDropMs = evTimeMs('drop') ?? tMax;
+		const totalSpanMs = Math.max(1, tDropMs - tChargeMs);
+		const phaseAreas: unknown[] = [];
+		const addPhase = (name: string, a: number | null, b: number | null, bg: string, txtColor: string) => {
+			if (a == null || b == null || b <= a) return;
+			const durSec = Math.round((b - a) / 1000);
+			const pct = (((b - a) / totalSpanMs) * 100).toFixed(1);
+			const clock = `${Math.floor(durSec / 60)}:${(durSec % 60).toString().padStart(2, '0')}`;
+			phaseAreas.push([
+				{
+					xAxis: a,
+					name: `${name} ${clock} (${pct}%)`,
+					itemStyle: { color: bg },
+					label: {
+						show: true,
+						position: 'insideTop',
+						distance: 6,
+						color: txtColor,
+						fontSize: 10,
+						fontWeight: 600
+					}
+				},
+				{ xAxis: b }
+			]);
+		};
+		addPhase('Secado', tChargeMs, tDryMs, 'rgba(20, 184, 166, 0.10)', '#5eead4');
+		addPhase('Maillard', tDryMs, tFcMs, 'rgba(245, 158, 11, 0.10)', '#fcd34d');
+		addPhase('Desarrollo', tFcMs, tDropMs, 'rgba(239, 68, 68, 0.12)', '#fca5a5');
+		const btMarkPoints = sessionEvents
+			.filter((e: { event_type: string }) => e.event_type !== 'custom')
+			.map((e: { event_type: string; elapsed_seconds: number; bean_temp?: number | null }) => {
+				const yBt = e.bean_temp != null ? disp(e.bean_temp) : btAtSec(e.elapsed_seconds);
+				if (yBt == null) return null;
+				const code = artisanEvNames[e.event_type] ?? landmarkLabels[e.event_type] ?? e.event_type;
+				const tLabel = e.event_type === 'charge' ? code : `${code} ${fmtRelClock(e.elapsed_seconds - chargeT)}`;
+				return {
+					coord: [e.elapsed_seconds * 1000, yBt],
+					value: `${yBt.toFixed(1)}\n\n${tLabel}`,
+					symbol: 'circle',
+					symbolSize: 6,
+					itemStyle: { color: '#ffffff', borderColor: '#f59e0b', borderWidth: 1.5 },
+					label: {
+						show: true,
+						position: 'inside',
+						formatter: `{temp|${yBt.toFixed(1)}}\n{ev|${tLabel}}`,
+						rich: {
+							temp: { color: '#f8fafc', fontSize: 10, lineHeight: 28, align: 'center' },
+							ev: { color: '#e2e8f0', fontSize: 10, lineHeight: 28, align: 'center' }
+						}
+					}
+				};
 			})
-		);
+			.filter(Boolean);
+
+		const makeStepBadges = (
+			seriesPts: [number, number | null][],
+			unit: string,
+			bg: string,
+			border: string
+		) => {
+			const badges = [];
+			let prev: number | null = null;
+			for (const [tMs, val] of seriesPts) {
+				if (val == null || !Number.isFinite(val)) continue;
+				const rounded = Math.round(val * 10) / 10;
+				if (prev === null || rounded !== prev) {
+					prev = rounded;
+					badges.push({
+						coord: [tMs, val],
+						symbol: 'circle',
+						symbolSize: 4,
+						itemStyle: { color: border },
+						label: {
+							show: true,
+							position: 'top',
+							distance: 4,
+							formatter: `${rounded} ${unit}`,
+							fontSize: 9.5,
+							color: '#ffffff',
+							backgroundColor: bg,
+							borderColor: border,
+							borderWidth: 1,
+							borderRadius: 3,
+							padding: [2, 4]
+						}
+					});
+				}
+			}
+			return badges;
+		};
+
+		const gasMarkPoints = makeStepBadges(heaterData, 'mbar', 'rgba(185, 28, 28, 0.92)', '#f87171');
+		const airMarkPoints = makeStepBadges(fanData, 'rpm', 'rgba(21, 128, 61, 0.92)', '#4ade80');
 
 		return {
 			animation: false,
-			grid: { left: gridLeft, right: gridRight, top: nameGap + 14, bottom: lay.compact ? 28 : 40 },
+			grid: { left: gridLeft, right: gridRight, top: nameGap + 18, bottom: lay.compact ? 28 : 40 },
 			tooltip: {
 				trigger: 'axis',
 				backgroundColor: pal.tooltipBg,
 				borderColor: pal.line,
-				textStyle: { color: pal.tooltipText }
+				textStyle: { color: pal.tooltipText },
+				formatter: (params: Array<{ axisValue: number; seriesName: string; marker: string; value: [number, number | null] }>) => {
+					if (!params?.length) return '';
+					const sec = Math.floor(params[0].axisValue / 1000);
+					const header = `<div style="font-weight:600;margin-bottom:4px">${Math.floor(sec / 60)}:${(sec % 60).toString().padStart(2, '0')}</div>`;
+					const lines = params
+						.filter((p) => p.value?.[1] != null)
+						.map((p) => {
+							const v = Number(p.value[1]);
+							const unit = p.seriesName === 'Gas' ? ' mbar' : p.seriesName === 'Aire' ? ' rpm' : p.seriesName.startsWith('RoR') ? ` ${rorUnit()}` : ` ${tempUnit()}`;
+							return `<div>${p.marker} ${p.seriesName}: <b>${v.toFixed(1)}${unit}</b></div>`;
+						});
+					return header + lines.join('');
+				}
 			},
 			xAxis: {
 				type: 'value',
@@ -503,8 +614,8 @@
 					nameTextStyle: { color: pal.axisText, fontSize: lay.font },
 					axisLabel: { color: pal.axisText, fontSize: lay.font },
 					axisLine: { lineStyle: { color: pal.line } },
-					min: Math.floor(minTemp - padding),
-					max: Math.ceil(maxTemp + padding),
+					min: 0,
+					max: Math.round(toDisplay(250)),
 					splitLine: { lineStyle: { color: pal.lineFaint } }
 				},
 				{
@@ -542,37 +653,40 @@
 					type: 'line',
 					data: btData,
 					itemStyle: { color: '#f59e0b' },
-					lineStyle: { width: 2 },
+					lineStyle: { width: 2.2 },
 					showSymbol: false,
-					markLine: markLines.length ? { data: markLines, silent: true } : undefined
+					markPoint: btMarkPoints.length ? { data: btMarkPoints, silent: true } : undefined,
+					markArea: phaseAreas.length ? { silent: true, data: phaseAreas } : undefined
 				},
 				{
 					name: 'ET',
 					type: 'line',
 					data: etData,
 					itemStyle: { color: '#60a5fa' },
-					lineStyle: { width: 2 },
+					lineStyle: { width: 1.8 },
 					showSymbol: false
 				},
 				{
-					name: 'Heater',
+					name: 'Gas',
 					type: 'line',
-					yAxisIndex: 1,
+					step: 'end',
+					yAxisIndex: 0,
 					data: heaterData,
-					itemStyle: { color: '#f87171' },
-					lineStyle: { width: 0 },
-					areaStyle: { opacity: 0.2 },
-					showSymbol: false
+					itemStyle: { color: '#ef4444' },
+					lineStyle: { width: 1.8 },
+					showSymbol: false,
+					markPoint: gasMarkPoints.length ? { data: gasMarkPoints, silent: true } : undefined
 				},
 				{
-					name: 'Fan',
+					name: 'Aire',
 					type: 'line',
-					yAxisIndex: 1,
+					step: 'end',
+					yAxisIndex: 0,
 					data: fanData,
-					itemStyle: { color: '#a78bfa' },
-					lineStyle: { width: 0 },
-					areaStyle: { opacity: 0.15 },
-					showSymbol: false
+					itemStyle: { color: '#22c55e' },
+					lineStyle: { width: 1.8 },
+					showSymbol: false,
+					markPoint: airMarkPoints.length ? { data: airMarkPoints, silent: true } : undefined
 				},
 				{
 					name: 'RoR BT',
