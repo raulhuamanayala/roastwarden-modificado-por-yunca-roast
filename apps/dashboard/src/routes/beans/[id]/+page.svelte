@@ -192,7 +192,7 @@
 </script>
 
 <svelte:head>
-	<title>{bean.name} | Roastwarden</title>
+	<title>{bean.name} | Yunca Roaster</title>
 </svelte:head>
 
 <div class="space-y-6">

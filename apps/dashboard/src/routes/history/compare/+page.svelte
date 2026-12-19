@@ -373,7 +373,7 @@
 </script>
 
 <svelte:head>
-	<title>Compare roasts | Roastwarden</title>
+	<title>Compare roasts | Yunca Roaster</title>
 </svelte:head>
 
 <div class="space-y-4">

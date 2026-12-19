@@ -175,7 +175,7 @@
 </script>
 
 <svelte:head>
-	<title>History | Roastwarden</title>
+	<title>History | Yunca Roaster</title>
 </svelte:head>
 
 <div>

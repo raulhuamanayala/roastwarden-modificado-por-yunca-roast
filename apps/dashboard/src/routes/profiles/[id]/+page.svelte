@@ -116,7 +116,7 @@
 </script>
 
 <svelte:head>
-	<title>{p.name} | Roastwarden</title>
+	<title>{p.name} | Yunca Roaster</title>
 </svelte:head>
 
 <div class="space-y-4">

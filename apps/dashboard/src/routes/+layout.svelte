@@ -129,10 +129,10 @@
 <div class="flex min-h-screen flex-col bg-background">
 	<header class="sticky top-0 z-30 border-b border-border bg-card">
 		<div class="flex h-14 items-center gap-2 px-3 md:gap-4 md:px-4">
-			<a href={resolve('/')} class="flex shrink-0 items-center gap-2" aria-label="Roastwarden home">
+			<a href={resolve('/')} class="flex shrink-0 items-center gap-2" aria-label="Yunca Roaster home">
 				<Mark class="h-5 w-5 text-foreground" />
 				<span class="hidden text-base font-bold tracking-tight text-foreground sm:inline"
-					>Roastwarden</span
+					>Yunca Roaster</span
 				>
 				<span
 					class="inline-block h-2 w-2 rounded-full {statusColor[$connectionStatus] ??

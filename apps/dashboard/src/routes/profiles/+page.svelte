@@ -104,7 +104,7 @@
 </script>
 
 <svelte:head>
-	<title>Profiles | Roastwarden</title>
+	<title>Profiles | Yunca Roaster</title>
 </svelte:head>
 
 <div class="space-y-4">

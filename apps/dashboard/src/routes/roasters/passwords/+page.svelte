@@ -114,7 +114,7 @@
 </script>
 
 <svelte:head>
-	<title>MQTT passwords | Roastwarden</title>
+	<title>MQTT passwords | Yunca Roaster</title>
 </svelte:head>
 
 <div class="max-w-3xl space-y-5">

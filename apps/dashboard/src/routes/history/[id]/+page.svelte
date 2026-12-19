@@ -704,7 +704,7 @@
 </script>
 
 <svelte:head>
-	<title>{sessionData?.name ?? 'Roast'} | Roastwarden</title>
+	<title>{sessionData?.name ?? 'Roast'} | Yunca Roaster</title>
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-4">

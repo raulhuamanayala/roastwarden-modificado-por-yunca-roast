@@ -102,7 +102,7 @@
 </script>
 
 <svelte:head>
-	<title>Connection templates | Roastwarden</title>
+	<title>Connection templates | Yunca Roaster</title>
 </svelte:head>
 
 <div class="space-y-4">

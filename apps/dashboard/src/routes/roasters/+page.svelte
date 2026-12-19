@@ -60,7 +60,7 @@
 </script>
 
 <svelte:head>
-	<title>Roasters | Roastwarden</title>
+	<title>Roasters | Yunca Roaster</title>
 </svelte:head>
 
 <div class="space-y-5">

@@ -95,7 +95,7 @@
 </script>
 
 <svelte:head>
-	<title>ESP32 firmware | Roastwarden</title>
+	<title>ESP32 firmware | Yunca Roaster</title>
 </svelte:head>
 
 <div class="max-w-3xl space-y-5">

@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-	<title>New Profile | Roastwarden</title>
+	<title>New Profile | Yunca Roaster</title>
 </svelte:head>
 
 <ProfileDesigner />

@@ -130,7 +130,7 @@
 </script>
 
 <svelte:head>
-	<title>{orderName(o)} | Roastwarden</title>
+	<title>{orderName(o)} | Yunca Roaster</title>
 </svelte:head>
 
 <div class="space-y-6">

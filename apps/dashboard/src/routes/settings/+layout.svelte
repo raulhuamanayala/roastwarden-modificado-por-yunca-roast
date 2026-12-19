@@ -19,7 +19,7 @@
 </script>
 
 <svelte:head>
-	<title>{current.label} · Settings | Roastwarden</title>
+	<title>{current.label} · Settings | Yunca Roaster</title>
 </svelte:head>
 
 <div class="mx-auto max-w-5xl">

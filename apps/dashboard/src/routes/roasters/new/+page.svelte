@@ -360,7 +360,7 @@
 </script>
 
 <svelte:head>
-	<title>Add roaster | Roastwarden</title>
+	<title>Add roaster | Yunca Roaster</title>
 </svelte:head>
 
 <div class="mx-auto max-w-3xl space-y-6">

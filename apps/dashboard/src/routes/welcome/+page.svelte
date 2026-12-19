@@ -78,7 +78,7 @@
 </script>
 
 <svelte:head>
-	<title>Welcome | Roastwarden</title>
+	<title>Welcome | Yunca Roaster</title>
 </svelte:head>
 
 <div class="mx-auto max-w-3xl space-y-6">

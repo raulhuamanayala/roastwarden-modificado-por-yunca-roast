@@ -62,7 +62,7 @@
     footer: context {
       set text(size: 7.5pt, fill: soft)
       grid(columns: (1fr, auto),
-        [#box(image("brand/mark.svg", height: 8pt), baseline: 1.5pt) Roastwarden #m.version · made #m.made],
+        [#box(image("brand/mark.svg", height: 8pt), baseline: 1.5pt) Yunca Roaster #m.version · made #m.made],
         [Page #counter(page).display("1 of 1", both: true)])
     },
   )

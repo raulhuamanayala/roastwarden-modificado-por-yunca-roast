@@ -24,7 +24,7 @@
 </script>
 
 <svelte:head>
-	<title>Orders | Roastwarden</title>
+	<title>Orders | Yunca Roaster</title>
 </svelte:head>
 
 {#snippet table(list: PurchaseOrder[])}

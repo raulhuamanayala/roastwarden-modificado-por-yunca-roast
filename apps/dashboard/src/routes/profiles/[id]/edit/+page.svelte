@@ -6,7 +6,7 @@
 </script>
 
 <svelte:head>
-	<title>Edit {data.profile.name} | Roastwarden</title>
+	<title>Edit {data.profile.name} | Yunca Roaster</title>
 </svelte:head>
 
 <ProfileDesigner initialProfile={data.profile} />

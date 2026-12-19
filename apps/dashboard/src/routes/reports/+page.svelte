@@ -283,7 +283,7 @@
 </script>
 
 <svelte:head>
-	<title>{kind?.title ?? 'Reports'} · Reports | Roastwarden</title>
+	<title>{kind?.title ?? 'Reports'} · Reports | Yunca Roaster</title>
 </svelte:head>
 
 <div class="mx-auto max-w-6xl">

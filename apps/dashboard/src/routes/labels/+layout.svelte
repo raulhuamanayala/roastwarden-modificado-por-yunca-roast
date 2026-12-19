@@ -57,7 +57,7 @@
 </script>
 
 <svelte:head>
-	<title>{current.label} · Labels | Roastwarden</title>
+	<title>{current.label} · Labels | Yunca Roaster</title>
 </svelte:head>
 
 <div class="mx-auto {wide ? 'max-w-[110rem]' : 'max-w-6xl'}">

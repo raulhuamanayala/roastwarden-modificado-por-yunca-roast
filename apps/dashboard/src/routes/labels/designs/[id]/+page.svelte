@@ -333,7 +333,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.isNew ? 'New design' : (design?.name ?? 'Design')} · Labels | Roastwarden</title>
+	<title>{data.isNew ? 'New design' : (design?.name ?? 'Design')} · Labels | Yunca Roaster</title>
 </svelte:head>
 
 <!-- Header: what this is, and saving it -->
